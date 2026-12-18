@@ -183,6 +183,7 @@ better-git-diff --stat
 - ANSI color escape sequences are stripped automatically when piping output, setting `NO_COLOR`, or writing to a file via `-o` so downstream tools and LLMs never waste tokens parsing terminal codes.
 - Exporting to a `.md` or `.markdown` target wraps each file's output in a Markdown heading and fenced `diff` block.
 - Any revision ranges, file paths, or native `git diff` flags not claimed by `better-git-diff` are forwarded directly to `git --no-pager diff --no-color`.
+- `SKILL.md` at the repository root is an Agent Skill that instructs AI coding agents to use `better-git-diff --ai -u` instead of `git diff`.
 
 ## License
 
