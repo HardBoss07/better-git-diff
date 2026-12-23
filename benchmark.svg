@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="256" viewBox="0 0 720 256" role="img" aria-label="better-git-diff token comparison">
+<defs>
+  <style>
+    .bg { fill: #0d1117; stroke: #30363d; stroke-width: 1; }
+    .divider { stroke: #21262d; stroke-width: 1; }
+    .grid { stroke: #21262d; stroke-width: 1; stroke-dasharray: 2 3; }
+    .grid-zero { stroke: #30363d; stroke-width: 1; }
+    .title { font: 700 14.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #f0f6fc; }
+    .meta { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #8b949e; }
+    .axis { font: 500 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #6e7681; }
+    .label { font: 600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #e6edf3; }
+    .sub { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #8b949e; }
+    .count { font: 600 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #f0f6fc; font-variant-numeric: tabular-nums; }
+    .badge-text { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .track { fill: #1b212a; }
+  </style>
+  <linearGradient id="bar-grad-0" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#3d444c"/>
+    <stop offset="100%" stop-color="#5e646c"/>
+  </linearGradient>
+  <linearGradient id="bar-grad-1" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#3075d4"/>
+    <stop offset="100%" stop-color="#5099fd"/>
+  </linearGradient>
+  <linearGradient id="bar-grad-2" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#28863b"/>
+    <stop offset="100%" stop-color="#47ab5a"/>
+  </linearGradient>
+  <linearGradient id="bar-grad-3" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#369b46"/>
+    <stop offset="100%" stop-color="#56c165"/>
+  </linearGradient>
+</defs>
+<rect class="bg" x="0.5" y="0.5" width="719" height="255" rx="8"/>
+<text class="title" x="20" y="30">Token Usage Comparison</text>
+<text class="meta" x="700" y="29" text-anchor="end">o200k_base · lower is better</text>
+<line class="divider" x1="20" y1="46.5" x2="700" y2="46.5"/>
+<line class="grid-zero" x1="184.5" y1="60" x2="184.5" y2="227"/>
+<text class="axis" x="184" y="240" text-anchor="start">0%</text>
+<line class="grid" x1="275.5" y1="60" x2="275.5" y2="227"/>
+<text class="axis" x="275" y="240" text-anchor="middle">25%</text>
+<line class="grid" x1="366.5" y1="60" x2="366.5" y2="227"/>
+<text class="axis" x="366" y="240" text-anchor="middle">50%</text>
+<line class="grid" x1="457.5" y1="60" x2="457.5" y2="227"/>
+<text class="axis" x="457" y="240" text-anchor="middle">75%</text>
+<line class="grid" x1="548.5" y1="60" x2="548.5" y2="227"/>
+<text class="axis" x="548" y="240" text-anchor="end">100%</text>
+<text class="label" x="20" y="75">git diff</text>
+<text class="sub" x="20" y="90">Baseline</text>
+<rect class="track" x="184" y="67" width="364" height="22" rx="4"/>
+<rect x="184" y="67" width="364" height="22" rx="4" fill="url(#bar-grad-0)"/>
+<text class="count" x="616" y="82.5" text-anchor="end">14,489</text>
+<rect x="626" y="67" width="74" height="22" rx="11" fill="#21262d" fill-opacity="1" stroke="#30363d" stroke-opacity="1" stroke-width="1"/>
+<text class="badge-text" x="663.0" y="81.5" text-anchor="middle" fill="#8b949e">baseline</text>
+<text class="label" x="20" y="119">--ai --all-files -d</text>
+<text class="sub" x="20" y="134">Lossless (same file set)</text>
+<rect class="track" x="184" y="111" width="364" height="22" rx="4"/>
+<rect x="184" y="111" width="306" height="22" rx="4" fill="url(#bar-grad-1)"/>
+<text class="count" x="616" y="126.5" text-anchor="end">12,195</text>
+<rect x="626" y="111" width="74" height="22" rx="11" fill="#388bfd" fill-opacity="0.14" stroke="#388bfd" stroke-opacity="0.45" stroke-width="1"/>
+<text class="badge-text" x="663.0" y="125.5" text-anchor="middle" fill="#74aefe">-15.8%</text>
+<text class="label" x="20" y="163">--ai -u</text>
+<text class="sub" x="20" y="178">Everyday AI + untracked</text>
+<rect class="track" x="184" y="155" width="364" height="22" rx="4"/>
+<rect x="184" y="155" width="191" height="22" rx="4" fill="url(#bar-grad-2)"/>
+<text class="count" x="616" y="170.5" text-anchor="end">7,593</text>
+<rect x="626" y="155" width="74" height="22" rx="11" fill="#2ea043" fill-opacity="0.14" stroke="#2ea043" stroke-opacity="0.45" stroke-width="1"/>
+<text class="badge-text" x="663.0" y="169.5" text-anchor="middle" fill="#6dbc7b">-47.6%</text>
+<text class="label" x="20" y="207">--ai</text>
+<text class="sub" x="20" y="222">AI preset (noise filtered)</text>
+<rect class="track" x="184" y="199" width="364" height="22" rx="4"/>
+<rect x="184" y="199" width="182" height="22" rx="4" fill="url(#bar-grad-3)"/>
+<text class="count" x="616" y="214.5" text-anchor="end">7,239</text>
+<rect x="626" y="199" width="74" height="22" rx="11" fill="#3fb950" fill-opacity="0.14" stroke="#3fb950" stroke-opacity="0.45" stroke-width="1"/>
+<text class="badge-text" x="663.0" y="213.5" text-anchor="middle" fill="#79ce84">-50.0%</text>
+</svg>
