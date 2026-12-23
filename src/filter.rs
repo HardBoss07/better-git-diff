@@ -80,6 +80,13 @@ impl<'a> FileFilter<'a> {
             .any(|pattern| glob_matches(pattern, repo_rel_path) || glob_matches(pattern, file_name))
     }
 
+    pub fn should_omit_deleted(&self, repo_rel_path: &str) -> bool {
+        if self.options.include_deleted {
+            return false;
+        }
+        !self.is_explicitly_requested(repo_rel_path)
+    }
+
     fn is_explicitly_requested(&self, repo_rel_path: &str) -> bool {
         let normalized_target = repo_rel_path.replace('\\', "/");
         self.options.explicit_paths.iter().any(|p| {

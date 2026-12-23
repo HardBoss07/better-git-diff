@@ -42,6 +42,10 @@ pub struct RawCli {
     #[arg(short = 'u', long = "untracked")]
     pub untracked: bool,
 
+    /// Include full contents of deleted files
+    #[arg(short = 'd', long = "deleted")]
+    pub deleted: bool,
+
     /// Include machine-generated files (lockfiles, minified bundles, sourcemaps, binaries)
     #[arg(long = "all-files")]
     pub all_files: bool,
@@ -123,6 +127,7 @@ pub struct GitOptions {
 #[derive(Debug, Clone)]
 pub struct FilterOptions {
     pub include_generated: bool,
+    pub include_deleted: bool,
     pub custom_excludes: Vec<String>,
     pub explicit_paths: Vec<String>,
 }
@@ -188,6 +193,7 @@ impl RawCli {
             },
             filter: FilterOptions {
                 include_generated: self.all_files || self.raw,
+                include_deleted: self.deleted || self.raw,
                 custom_excludes: self.exclude,
                 explicit_paths,
             },

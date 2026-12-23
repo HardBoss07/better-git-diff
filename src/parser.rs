@@ -26,6 +26,7 @@ pub fn parse_diff(
                 &mut active_file,
                 &mut current_commit,
                 filter,
+                &mut doc.deleted_files,
                 &mut doc.skipped_files,
             );
             if current_commit.meta.is_some() || !current_commit.files.is_empty() {
@@ -44,6 +45,7 @@ pub fn parse_diff(
                 &mut active_file,
                 &mut current_commit,
                 filter,
+                &mut doc.deleted_files,
                 &mut doc.skipped_files,
             );
 
@@ -78,6 +80,7 @@ pub fn parse_diff(
         &mut active_file,
         &mut current_commit,
         filter,
+        &mut doc.deleted_files,
         &mut doc.skipped_files,
     );
 
@@ -173,6 +176,7 @@ fn flush_file(
     active_file: &mut Option<FileBuilder>,
     commit: &mut CommitSection,
     filter: &FileFilter<'_>,
+    deleted: &mut Vec<String>,
     skipped: &mut Vec<String>,
 ) {
     if let Some(builder) = active_file.take() {
@@ -186,6 +190,8 @@ fn flush_file(
 
         if filter.should_skip(check_path, is_binary) {
             skipped.push(check_path.clone());
+        } else if file.status == FileStatus::Deleted && filter.should_omit_deleted(check_path) {
+            deleted.push(check_path.clone());
         } else {
             commit.files.push(file);
         }

@@ -1,12 +1,15 @@
 #[derive(Debug, Default)]
 pub struct DiffDocument {
     pub commits: Vec<CommitSection>,
+    pub deleted_files: Vec<String>,
     pub skipped_files: Vec<String>,
 }
 
 impl DiffDocument {
     pub fn is_empty(&self) -> bool {
-        self.commits.iter().all(|c| c.files.is_empty()) && self.skipped_files.is_empty()
+        self.commits.iter().all(|c| c.files.is_empty())
+            && self.deleted_files.is_empty()
+            && self.skipped_files.is_empty()
     }
 }
 

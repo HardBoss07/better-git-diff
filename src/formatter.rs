@@ -42,6 +42,19 @@ pub fn render_document(doc: &DiffDocument, opts: &FormatOptions, cfg: &RenderCon
         }
     }
 
+    if !doc.deleted_files.is_empty() {
+        if !first_block && !is_ai {
+            out.push('\n');
+        }
+        first_block = false;
+        let msg = format_deleted(&doc.deleted_files, opts.preset);
+        if cfg.use_color {
+            let _ = writeln!(out, "{RED}{msg}{RESET}");
+        } else {
+            let _ = writeln!(out, "{msg}");
+        }
+    }
+
     if !doc.skipped_files.is_empty() {
         if !first_block && !is_ai {
             out.push('\n');
@@ -55,6 +68,28 @@ pub fn render_document(doc: &DiffDocument, opts: &FormatOptions, cfg: &RenderCon
     }
 
     out
+}
+
+fn format_deleted(deleted: &[String], preset: OutputPreset) -> String {
+    match preset {
+        OutputPreset::Ai => deleted
+            .iter()
+            .map(|p| format!("[D] {p}"))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        OutputPreset::Human => {
+            let count = deleted.len();
+            let noun = if count == 1 { "file" } else { "files" };
+            format!(
+                "Deleted {count} {noun}: {} (use -d or --deleted to include deleted files)",
+                deleted.join(", ")
+            )
+        }
+        OutputPreset::Default => format!(
+            "deleted: {} (use -d or --deleted to include deleted files)",
+            deleted.join(", ")
+        ),
+    }
 }
 
 fn format_skipped(skipped: &[String], preset: OutputPreset) -> String {
@@ -118,7 +153,11 @@ fn render_file(out: &mut String, file: &FileDiff, opts: &FormatOptions, cfg: &Re
     let title = if is_human {
         format!("{}   [{}]", file.display_path(), file.status.badge())
     } else if is_ai {
-        format!("{}[{}]", file.display_path(), file.status.badge())
+        if file.status == FileStatus::Modified {
+            file.display_path()
+        } else {
+            format!("{}[{}]", file.display_path(), file.status.badge())
+        }
     } else {
         format!("{} [{}]", file.display_path(), file.status.badge())
     };
@@ -158,6 +197,8 @@ fn render_file(out: &mut String, file: &FileDiff, opts: &FormatOptions, cfg: &Re
     };
 
     let omit_plus_prefix = is_ai && file.status == FileStatus::Added;
+    let single_hunk_at_start =
+        file.hunks.len() == 1 && file.hunks[0].old_start == 1 && file.hunks[0].new_start == 1;
 
     for (idx, hunk) in file.hunks.iter().enumerate() {
         if opts.show_hunks {
@@ -174,7 +215,7 @@ fn render_file(out: &mut String, file: &FileDiff, opts: &FormatOptions, cfg: &Re
                     let _ = writeln!(out, "  ---");
                 }
             }
-        } else if file.status != FileStatus::Added {
+        } else if file.status != FileStatus::Added && !(is_ai && single_hunk_at_start) {
             let anchor = if hunk.old_start == hunk.new_start {
                 format!("@{}", hunk.new_start)
             } else {
@@ -187,13 +228,111 @@ fn render_file(out: &mut String, file: &FileDiff, opts: &FormatOptions, cfg: &Re
             }
         }
 
-        for line in &hunk.lines {
-            render_line(out, line, opts, cfg, num_width, omit_plus_prefix);
+        if is_ai && !opts.show_line_numbers && !omit_plus_prefix {
+            render_hunk_lines_ai(out, &hunk.lines, cfg);
+        } else {
+            for line in &hunk.lines {
+                render_line(out, line, opts, cfg, num_width, omit_plus_prefix);
+            }
         }
     }
 
     if cfg.markdown {
         let _ = writeln!(out, "```");
+    }
+}
+
+fn render_hunk_lines_ai(out: &mut String, lines: &[DiffLine], cfg: &RenderConfig) {
+    let mut i = 0;
+    while i < lines.len() {
+        let curr = &lines[i];
+        if curr.kind == LineKind::NoNewline {
+            i += 1;
+            continue;
+        }
+        if curr.content.trim().is_empty() {
+            i += 1;
+            continue;
+        }
+
+        // Pair adjacent deletion + addition when inline delta is shorter
+        if curr.kind == LineKind::Deletion && i + 1 < lines.len() {
+            let next = &lines[i + 1];
+            if next.kind == LineKind::Addition && !next.content.trim().is_empty() {
+                let old_c = compress_ai_line(&curr.content);
+                let new_c = compress_ai_line(&next.content);
+                if let Some(inline) = try_inline_replace(&old_c, &new_c) {
+                    if cfg.use_color {
+                        let _ = writeln!(out, "{YELLOW}~{inline}{RESET}");
+                    } else {
+                        let _ = writeln!(out, "~{inline}");
+                    }
+                    i += 2;
+                    continue;
+                }
+            }
+        }
+
+        let content = compress_ai_line(&curr.content);
+        let (sigil, color) = match curr.kind {
+            LineKind::Addition => ('+', GREEN),
+            LineKind::Deletion => ('-', RED),
+            LineKind::Context | LineKind::NoNewline => (' ', DIM),
+        };
+        if cfg.use_color {
+            let _ = writeln!(out, "{color}{sigil}{content}{RESET}");
+        } else {
+            let _ = writeln!(out, "{sigil}{content}");
+        }
+        i += 1;
+    }
+}
+
+fn try_inline_replace(old: &str, new: &str) -> Option<String> {
+    if old == new {
+        return None;
+    }
+
+    let old_bytes = old.as_bytes();
+    let new_bytes = new.as_bytes();
+    let max_prefix = old_bytes.len().min(new_bytes.len());
+
+    let mut prefix = 0;
+    while prefix < max_prefix && old_bytes[prefix] == new_bytes[prefix] {
+        prefix += 1;
+    }
+    // Snap prefix back to a valid UTF-8 char boundary
+    while prefix > 0 && (!old.is_char_boundary(prefix) || !new.is_char_boundary(prefix)) {
+        prefix -= 1;
+    }
+
+    let old_rest = &old_bytes[prefix..];
+    let new_rest = &new_bytes[prefix..];
+    let max_suffix = old_rest.len().min(new_rest.len());
+
+    let mut suffix = 0;
+    while suffix < max_suffix
+        && old_rest[old_rest.len() - 1 - suffix] == new_rest[new_rest.len() - 1 - suffix]
+    {
+        suffix += 1;
+    }
+    while suffix > 0
+        && (!old.is_char_boundary(old.len() - suffix) || !new.is_char_boundary(new.len() - suffix))
+    {
+        suffix -= 1;
+    }
+
+    let old_mid = &old[prefix..old.len() - suffix];
+    let new_mid = &new[prefix..new.len() - suffix];
+    let head = &old[..prefix];
+    let tail = &old[old.len() - suffix..];
+
+    let candidate = format!("{head}{{{old_mid}=>{new_mid}}}{tail}");
+    // Only use inline replacement if it is meaningfully shorter than emitting both lines
+    if candidate.len() + 3 < old.len() + new.len() {
+        Some(candidate)
+    } else {
+        None
     }
 }
 
@@ -270,18 +409,21 @@ fn compress_ai_line(raw: &str) -> Cow<'_, str> {
     let trimmed_end = raw.trim_end();
     let leading_spaces = trimmed_end.bytes().take_while(|&b| b == b' ').count();
 
-    if leading_spaces < 2 {
-        return Cow::Borrowed(trimmed_end);
-    }
-
     let rest = &trimmed_end[leading_spaces..];
-    let (tabs, rem) = if leading_spaces % 4 == 0 {
+    let (tabs, rem) = if leading_spaces < 2 {
+        (0, leading_spaces)
+    } else if leading_spaces % 4 == 0 {
         (leading_spaces / 4, 0)
     } else if leading_spaces % 2 == 0 {
         (leading_spaces / 2, 0)
     } else {
         (leading_spaces / 4, leading_spaces % 4)
     };
+
+    let has_double_space = rest.contains("  ");
+    if tabs == 0 && !has_double_space && leading_spaces == rem {
+        return Cow::Borrowed(trimmed_end);
+    }
 
     let mut buf = String::with_capacity(tabs + rem + rest.len());
     for _ in 0..tabs {
@@ -290,6 +432,19 @@ fn compress_ai_line(raw: &str) -> Cow<'_, str> {
     for _ in 0..rem {
         buf.push(' ');
     }
-    buf.push_str(rest);
+
+    let mut prev_space = false;
+    for ch in rest.chars() {
+        if ch == ' ' {
+            if !prev_space {
+                buf.push(' ');
+            }
+            prev_space = true;
+        } else {
+            buf.push(ch);
+            prev_space = false;
+        }
+    }
+
     Cow::Owned(buf)
 }
