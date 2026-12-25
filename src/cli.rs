@@ -18,11 +18,15 @@ pub struct RawCli {
     )]
     pub output: Option<PathBuf>,
 
+    /// Read a raw unified diff from stdin instead of invoking git
+    #[arg(long = "stdin")]
+    pub stdin: bool,
+
     /// Human-readable preset (-c 2 context, line-number gutters, visual file/hunk dividers)
     #[arg(short = 'H', long = "human", conflicts_with = "ai")]
     pub human: bool,
 
-    /// AI-optimized preset (lossless token minimization: strips empty lines, compresses indents, omits redundant + on new files)
+    /// AI-optimized preset (semantically lossless minimization: grouped blocks, old -> new spans, tab indents, rename/FMT/EOL collapse, hoisted roots/defs)
     #[arg(long = "ai", conflicts_with = "human")]
     pub ai: bool,
 
@@ -46,7 +50,7 @@ pub struct RawCli {
     #[arg(short = 'd', long = "deleted")]
     pub deleted: bool,
 
-    /// Include machine-generated files (lockfiles, minified bundles, sourcemaps, binaries)
+    /// Include full diffs for machine-generated files (lockfiles, minified bundles, sourcemaps, binaries)
     #[arg(long = "all-files")]
     pub all_files: bool,
 
@@ -82,7 +86,7 @@ pub struct RawCli {
     #[arg(long = "meta")]
     pub meta: bool,
 
-    /// Full raw Git diff fidelity (--headers --hunks -c 3 --all-files)
+    /// Full raw Git diff fidelity (--headers --hunks -c 3 --all-files -d; disables transforms)
     #[arg(long = "raw")]
     pub raw: bool,
 
@@ -117,6 +121,7 @@ pub struct AppConfig {
 
 #[derive(Debug, Clone)]
 pub struct GitOptions {
+    pub use_stdin: bool,
     pub context: usize,
     pub all_uncommitted: bool,
     pub untracked: bool,
@@ -135,6 +140,7 @@ pub struct FilterOptions {
 #[derive(Debug, Clone)]
 pub struct FormatOptions {
     pub preset: OutputPreset,
+    pub raw: bool,
     pub show_line_numbers: bool,
     pub show_headers: bool,
     pub show_hunks: bool,
@@ -143,6 +149,7 @@ pub struct FormatOptions {
     pub show_date: bool,
     pub show_message: bool,
     pub show_no_newline: bool,
+    pub trim_context: Option<usize>,
 }
 
 impl RawCli {
@@ -171,6 +178,12 @@ impl RawCli {
             None => default_context,
         };
 
+        let trim_context = if self.raw || passthrough_sets_context(&self.passthrough) {
+            None
+        } else {
+            Some(context)
+        };
+
         let show_line_numbers = self.line_numbers || preset == OutputPreset::Human;
         let explicit_paths = extract_path_candidates(&self.passthrough);
 
@@ -185,6 +198,7 @@ impl RawCli {
         AppConfig {
             output: self.output,
             git: GitOptions {
+                use_stdin: self.stdin,
                 context,
                 all_uncommitted: self.all,
                 untracked: self.untracked,
@@ -199,6 +213,7 @@ impl RawCli {
             },
             format: FormatOptions {
                 preset,
+                raw: self.raw,
                 show_line_numbers,
                 show_headers: self.headers || self.raw,
                 show_hunks: self.hunks || self.raw,
@@ -207,22 +222,71 @@ impl RawCli {
                 show_date,
                 show_message,
                 show_no_newline: self.raw,
+                trim_context,
             },
             color_override,
         }
     }
 }
 
+fn passthrough_sets_context(args: &[String]) -> bool {
+    for arg in args {
+        if arg == "--" {
+            break;
+        }
+        if arg == "-U"
+            || arg == "--unified"
+            || arg.starts_with("--unified=")
+            || arg
+                .strip_prefix("-U")
+                .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_value_flag(arg: &str) -> bool {
+    matches!(
+        arg,
+        "-U" | "--unified"
+            | "-n"
+            | "--max-count"
+            | "-S"
+            | "-G"
+            | "-O"
+            | "--src-prefix"
+            | "--dst-prefix"
+            | "--diff-filter"
+            | "--diff-algorithm"
+            | "--ignore-submodules"
+    )
+}
+
 fn extract_path_candidates(args: &[String]) -> Vec<String> {
     let mut after_separator = false;
+    let mut skip_next = false;
     let mut paths = Vec::new();
 
     for arg in args {
+        if after_separator {
+            paths.push(arg.clone());
+            continue;
+        }
+        if skip_next {
+            skip_next = false;
+            continue;
+        }
         if arg == "--" {
             after_separator = true;
             continue;
         }
-        if after_separator || (!arg.starts_with('-') && !arg.contains("..")) {
+        if is_value_flag(arg) {
+            skip_next = true;
+            continue;
+        }
+        if !arg.starts_with('-') && !arg.contains("..") {
             paths.push(arg.clone());
         }
     }

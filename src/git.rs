@@ -1,5 +1,7 @@
 use crate::cli::GitOptions;
 use crate::error::AppError;
+use std::fs;
+use std::io::{self, Read};
 use std::path::Path;
 use std::process::Command;
 
@@ -30,9 +32,26 @@ struct RevisionInfo {
 }
 
 pub fn fetch_diff(opts: &GitOptions) -> Result<GitOutput, AppError> {
+    if opts.use_stdin {
+        let mut buf = String::new();
+        io::stdin().read_to_string(&mut buf)?;
+        return Ok(GitOutput::UnifiedDiff {
+            patch: buf,
+            untracked_paths: Vec::new(),
+        });
+    }
+
+    if !is_inside_work_tree() {
+        let files = walk_directory_files(Path::new("."));
+        return Ok(GitOutput::UnifiedDiff {
+            patch: String::new(),
+            untracked_paths: files,
+        });
+    }
+
     if is_summary_passthrough(&opts.passthrough) {
         let rev = inspect_revisions(&opts.passthrough);
-        let raw = run_git_command(&build_diff_args(opts, &rev, false))?;
+        let raw = run_git_command(&build_diff_args(opts, &rev, false, false))?;
         return Ok(GitOutput::RawPassthrough(raw));
     }
 
@@ -42,12 +61,13 @@ pub fn fetch_diff(opts: &GitOptions) -> Result<GitOutput, AppError> {
         RevisionInfo::default()
     };
 
-    let use_log_mode = opts.wants_commit_meta && rev.has_revision;
+    let unborn_head = !has_head_commit();
+    let use_log_mode = opts.wants_commit_meta && rev.has_revision && !unborn_head;
 
     let patch = if use_log_mode {
         run_git_command(&build_log_args(opts, &rev))?
     } else {
-        run_git_command(&build_diff_args(opts, &rev, true))?
+        run_git_command(&build_diff_args(opts, &rev, true, unborn_head))?
     };
 
     let untracked_paths = if opts.untracked && !use_log_mode {
@@ -66,9 +86,12 @@ fn build_diff_args(
     opts: &GitOptions,
     rev: &RevisionInfo,
     enforce_clean_patch: bool,
+    unborn_head: bool,
 ) -> Vec<String> {
     let mut args = vec![
         "--no-pager".to_string(),
+        "-c".to_string(),
+        "color.ui=never".to_string(),
         "-c".to_string(),
         "core.quotepath=false".to_string(),
         "diff".to_string(),
@@ -77,11 +100,18 @@ fn build_diff_args(
 
     if enforce_clean_patch {
         args.push("--no-ext-diff".to_string());
+        args.push("--no-textconv".to_string());
         args.push(format!("-U{}", opts.context));
     }
 
     if opts.all_uncommitted && !rev.has_revision {
-        args.push("HEAD".to_string());
+        if unborn_head {
+            if let Ok(empty_tree) = empty_tree_hash() {
+                args.push(empty_tree);
+            }
+        } else {
+            args.push("HEAD".to_string());
+        }
     }
 
     args.extend(opts.passthrough.iter().cloned());
@@ -92,11 +122,14 @@ fn build_log_args(opts: &GitOptions, rev: &RevisionInfo) -> Vec<String> {
     let mut args = vec![
         "--no-pager".to_string(),
         "-c".to_string(),
+        "color.ui=never".to_string(),
+        "-c".to_string(),
         "core.quotepath=false".to_string(),
         "log".to_string(),
         "-p".to_string(),
         "--no-color".to_string(),
         "--no-ext-diff".to_string(),
+        "--no-textconv".to_string(),
         format!("-U{}", opts.context),
         "--date=iso-strict".to_string(),
         "--format=BETTER_GIT_DIFF_META:%h%x00%an%x00%ad%x00%s".to_string(),
@@ -151,8 +184,16 @@ fn extract_pathspecs_for_ls(args: &[String]) -> Vec<String> {
     specs
 }
 
+fn base_git_command() -> Command {
+    let mut cmd = Command::new("git");
+    cmd.env("GIT_PAGER", "cat")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_OPTIONAL_LOCKS", "0");
+    cmd
+}
+
 fn run_git_command(args: &[String]) -> Result<String, AppError> {
-    let output = Command::new("git").args(args).output()?;
+    let output = base_git_command().args(args).output()?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
         return Err(AppError::GitExecution(if stderr.is_empty() {
@@ -162,6 +203,74 @@ fn run_git_command(args: &[String]) -> Result<String, AppError> {
         }));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+fn is_inside_work_tree() -> bool {
+    base_git_command()
+        .args(["rev-parse", "--is-inside-work-tree"])
+        .output()
+        .map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "true")
+        .unwrap_or(false)
+}
+
+fn has_head_commit() -> bool {
+    base_git_command()
+        .args(["rev-parse", "--verify", "--quiet", "HEAD"])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
+fn empty_tree_hash() -> Result<String, AppError> {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut child = base_git_command()
+        .args(["hash-object", "-t", "tree", "--stdin"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(&[]);
+    }
+
+    let output = child.wait_with_output()?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(AppError::GitExecution(stderr));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+fn walk_directory_files(root: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    walk_recursive(root, root, &mut out);
+    out.sort();
+    out
+}
+
+fn walk_recursive(root: &Path, dir: &Path, out: &mut Vec<String>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        if name == ".git" || name == "target" || name == "node_modules" {
+            continue;
+        }
+        if path.is_dir() {
+            walk_recursive(root, &path, out);
+        } else if path.is_file() {
+            let rel = path.strip_prefix(root).unwrap_or(&path);
+            let s = rel.to_string_lossy().replace('\\', "/");
+            if !s.is_empty() {
+                out.push(s);
+            }
+        }
+    }
 }
 
 fn is_summary_passthrough(args: &[String]) -> bool {
@@ -208,7 +317,7 @@ fn inspect_revisions(args: &[String]) -> RevisionInfo {
 }
 
 fn verify_git_commit_ish(candidate: &str) -> bool {
-    Command::new("git")
+    base_git_command()
         .args([
             "rev-parse",
             "--verify",
