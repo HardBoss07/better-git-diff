@@ -55,22 +55,22 @@
 <text class="label" x="20" y="119">--ai --all-files -d</text>
 <text class="sub" x="20" y="134">Lossless (same file set)</text>
 <rect class="track" x="184" y="111" width="364" height="22" rx="4"/>
-<rect x="184" y="111" width="306" height="22" rx="4" fill="url(#bar-grad-1)"/>
-<text class="count" x="616" y="126.5" text-anchor="end">12,195</text>
+<rect x="184" y="111" width="271" height="22" rx="4" fill="url(#bar-grad-1)"/>
+<text class="count" x="616" y="126.5" text-anchor="end">10,781</text>
 <rect x="626" y="111" width="74" height="22" rx="11" fill="#388bfd" fill-opacity="0.14" stroke="#388bfd" stroke-opacity="0.45" stroke-width="1"/>
-<text class="badge-text" x="663.0" y="125.5" text-anchor="middle" fill="#74aefe">-15.8%</text>
+<text class="badge-text" x="663.0" y="125.5" text-anchor="middle" fill="#74aefe">-25.6%</text>
 <text class="label" x="20" y="163">--ai -u</text>
 <text class="sub" x="20" y="178">Everyday AI + untracked</text>
 <rect class="track" x="184" y="155" width="364" height="22" rx="4"/>
-<rect x="184" y="155" width="191" height="22" rx="4" fill="url(#bar-grad-2)"/>
-<text class="count" x="616" y="170.5" text-anchor="end">7,593</text>
+<rect x="184" y="155" width="177" height="22" rx="4" fill="url(#bar-grad-2)"/>
+<text class="count" x="616" y="170.5" text-anchor="end">7,049</text>
 <rect x="626" y="155" width="74" height="22" rx="11" fill="#2ea043" fill-opacity="0.14" stroke="#2ea043" stroke-opacity="0.45" stroke-width="1"/>
-<text class="badge-text" x="663.0" y="169.5" text-anchor="middle" fill="#6dbc7b">-47.6%</text>
+<text class="badge-text" x="663.0" y="169.5" text-anchor="middle" fill="#6dbc7b">-51.3%</text>
 <text class="label" x="20" y="207">--ai</text>
 <text class="sub" x="20" y="222">AI preset (noise filtered)</text>
 <rect class="track" x="184" y="199" width="364" height="22" rx="4"/>
-<rect x="184" y="199" width="182" height="22" rx="4" fill="url(#bar-grad-3)"/>
-<text class="count" x="616" y="214.5" text-anchor="end">7,239</text>
+<rect x="184" y="199" width="168" height="22" rx="4" fill="url(#bar-grad-3)"/>
+<text class="count" x="616" y="214.5" text-anchor="end">6,695</text>
 <rect x="626" y="199" width="74" height="22" rx="11" fill="#3fb950" fill-opacity="0.14" stroke="#3fb950" stroke-opacity="0.45" stroke-width="1"/>
-<text class="badge-text" x="663.0" y="213.5" text-anchor="middle" fill="#79ce84">-50.0%</text>
+<text class="badge-text" x="663.0" y="213.5" text-anchor="middle" fill="#79ce84">-53.8%</text>
 </svg>

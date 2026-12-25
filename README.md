@@ -10,18 +10,18 @@ Supports presets (`--ai`, `--human`), automatic lockfile and binary filtering, o
 Measured on an identical working-tree diff across all tracked files (`--all-files -d` included so both commands process the exact same file set):
 
 - **Baseline:** `git diff` (1,390 lines | 53,677 chars)
-- **Target:** `better-git-diff --ai --all-files -d` (1,018 lines | 42,779 chars)
-- **Size Reduction:** -26.8% (-372) lines | -20.3% (-10,898) chars
+- **Target:** `better-git-diff --ai --all-files -d` (1,102 lines | 38,235 chars)
+- **Size Reduction:** -20.7% (-288) lines | -28.8% (-15,442) chars
 
 | Model                                              | `git diff` | `better-git-diff` |         Improvement |
 | :------------------------------------------------- | ---------: | ----------------: | ------------------: |
-| GPT-6.1 Sol / Astra / Luna (`o200k_base`)          |     14,489 |            12,195 | **-15.8% (-2,294)** |
-| GPT-4 / 3.5 (`cl100k_base`)                        |     14,493 |            12,219 | **-15.7% (-2,274)** |
-| DeepSeek V4.1 Flash / V4 Pro                       |     15,530 |            13,142 | **-15.4% (-2,388)** |
-| Qwen 3 / 3.8                                       |     14,787 |            12,577 | **-14.9% (-2,210)** |
-| Mistral Large 4                                    |     14,556 |            12,773 | **-12.2% (-1,783)** |
-| Gemini 3.8 Flash / 3.1 Pro _(proxy)_               |     18,147 |            15,340 | **-15.5% (-2,807)** |
-| Claude Fable 5.1 / Opus 5.5 / Sonnet 5.5 _(proxy)_ |     15,337 |            12,223 | **-20.3% (-3,114)** |
+| GPT-6.1 Sol / Astra / Luna (`o200k_base`)          |     14,489 |            10,781 | **-25.6% (-3,708)** |
+| GPT-4 / 3.5 (`cl100k_base`)                        |     14,493 |            10,813 | **-25.4% (-3,680)** |
+| DeepSeek V4.1 Flash / V4 Pro                       |     15,530 |            11,298 | **-27.3% (-4,232)** |
+| Qwen 3 / 3.8                                       |     14,787 |            11,171 | **-24.5% (-3,616)** |
+| Mistral Large 4                                    |     14,556 |            11,418 | **-21.6% (-3,138)** |
+| Gemini 3.8 Flash / 3.1 Pro _(proxy)_               |     18,147 |            13,616 | **-25.0% (-4,531)** |
+| Claude Fable 5.1 / Opus 5.5 / Sonnet 5.5 _(proxy)_ |     15,337 |            10,925 | **-28.8% (-4,412)** |
 
 ### Option Comparison (Same Working Tree)
 
@@ -30,22 +30,22 @@ Measured on an identical working-tree diff across all tracked files (`--all-file
 | Variant                               | Lines |  Chars | `o200k_base` |       vs `git diff` | Scope                             |
 | :------------------------------------ | ----: | -----: | -----------: | ------------------: | :-------------------------------- |
 | `git diff` (baseline)                 | 1,390 | 53,677 |       14,489 |            baseline | Raw Git baseline                  |
-| `better-git-diff --ai --all-files -d` | 1,018 | 42,779 |       12,195 | **-15.8% (-2,294)** | Exact same file set (lossless)    |
-| `better-git-diff --all-files`         |   797 | 33,746 |        9,199 | **-36.5% (-5,290)** | Omits deleted bodies              |
-| `better-git-diff` (default)           |   647 | 28,605 |        7,725 | **-46.7% (-6,764)** | Omits lockfile, binary, deleted   |
-| `better-git-diff -H`                  |   812 | 38,797 |       11,817 | **-18.4% (-2,672)** | Human preset; omits noise/deleted |
-| `better-git-diff -H -u`               |   864 | 40,672 |       12,445 | **-14.1% (-2,044)** | Human + untracked files           |
-| `better-git-diff -H -u -d`            | 1,217 | 57,594 |       17,985 | **+24.1% (+3,496)** | Human + untracked + deleted       |
-| `better-git-diff --ai`                |   600 | 25,032 |        7,239 | **-50.0% (-7,250)** | AI preset; omits noise/deleted    |
-| `better-git-diff --ai -u`             |   647 | 26,296 |        7,593 | **-47.6% (-6,896)** | AI + untracked files              |
-| `better-git-diff --ai -u -d`          |   965 | 39,493 |       11,301 | **-22.0% (-3,188)** | AI + untracked + deleted          |
+| `better-git-diff --ai --all-files -d` | 1,102 | 38,235 |       10,781 | **-25.6% (-3,708)** | Exact same file set (lossless)    |
+| `better-git-diff --all-files`         |   799 | 41,953 |       11,244 | **-22.4% (-3,245)** | Omits deleted bodies              |
+| `better-git-diff` (default)           |   649 | 34,760 |        9,223 | **-36.3% (-5,266)** | Omits lockfile, binary, deleted   |
+| `better-git-diff -H`                  |   814 | 38,814 |       11,822 | **-18.4% (-2,667)** | Human preset; omits noise/deleted |
+| `better-git-diff -H -u`               |   866 | 40,689 |       12,450 | **-14.1% (-2,039)** | Human + untracked files           |
+| `better-git-diff -H -u -d`            | 1,217 | 57,595 |       17,986 | **+24.1% (+3,497)** | Human + untracked + deleted       |
+| `better-git-diff --ai`                |   683 | 24,298 |        6,695 | **-53.8% (-7,794)** | AI preset; omits noise/deleted    |
+| `better-git-diff --ai -u`             |   730 | 25,560 |        7,049 | **-51.3% (-7,440)** | AI + untracked files              |
+| `better-git-diff --ai -u -d`          | 1,048 | 38,421 |       10,529 | **-27.3% (-3,960)** | AI + untracked + deleted          |
 
 ### Scenario Benchmark (`git diff` vs `better-git-diff --ai --all-files -d`)
 
 | Scenario             | `git diff` (`o200k_base`) | `better-git-diff` (`o200k_base`) |         Improvement | When it applies                                                     |
 | :------------------- | ------------------------: | -------------------------------: | ------------------: | :------------------------------------------------------------------ |
-| **Large Refactor**   |                    14,489 |                           12,195 | **-15.8% (-2,294)** | Multi-file feature work with edits, deletions, and lockfile churn   |
-| **Renames & Moves**  |                       416 |                              184 |   **-55.8% (-232)** | Directory reorganization via `git mv` with small edits              |
+| **Large Refactor**   |                    14,489 |                           10,781 | **-25.6% (-3,708)** | Multi-file feature work with edits, deletions, and lockfile churn   |
+| **Renames & Moves**  |                       416 |                               14 |   **-96.6% (-402)** | Directory reorganization via `git mv` with small edits              |
 | **Init / New Files** |                     2,681 |                            2,196 |   **-18.1% (-485)** | Scaffolding new modules (omits redundant `+` prefix on added files) |
 
 ## Example Output
