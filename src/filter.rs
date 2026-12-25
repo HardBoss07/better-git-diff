@@ -1,7 +1,11 @@
 use crate::cli::FilterOptions;
+use crate::model::SkipReason;
 use std::path::Path;
 
-const GENERATED_EXACT_NAMES: &[&str] = &[
+pub const MINIFIED_LINE_LEN: usize = 2_000;
+pub const MINIFIED_FILE_BYTES: usize = 50_000;
+
+const LOCKFILE_EXACT_NAMES: &[&str] = &[
     "Cargo.lock",
     "package-lock.json",
     "pnpm-lock.yaml",
@@ -18,10 +22,9 @@ const GENERATED_EXACT_NAMES: &[&str] = &[
     "packages.lock.json",
 ];
 
+const LOCKFILE_SUFFIXES: &[&str] = &[".lock", "-lock.json", "-lock.yaml"];
+
 const GENERATED_SUFFIXES: &[&str] = &[
-    ".lock",
-    "-lock.json",
-    "-lock.yaml",
     ".min.js",
     ".min.css",
     ".bundle.js",
@@ -40,18 +43,18 @@ impl<'a> FileFilter<'a> {
         Self { options }
     }
 
-    pub fn should_skip(&self, repo_rel_path: &str, is_binary: bool) -> bool {
-        if self.options.include_generated {
-            return false;
-        }
-
-        // Never skip a file the user explicitly targeted on the command line
-        if self.is_explicitly_requested(repo_rel_path) {
-            return false;
+    pub fn classify(
+        &self,
+        repo_rel_path: &str,
+        is_binary: bool,
+        is_minified: bool,
+    ) -> Option<SkipReason> {
+        if self.options.include_generated || self.is_explicitly_requested(repo_rel_path) {
+            return None;
         }
 
         if is_binary {
-            return true;
+            return Some(SkipReason::Binary);
         }
 
         let file_name = Path::new(repo_rel_path)
@@ -59,11 +62,12 @@ impl<'a> FileFilter<'a> {
             .and_then(|n| n.to_str())
             .unwrap_or(repo_rel_path);
 
-        if GENERATED_EXACT_NAMES
-            .iter()
-            .any(|name| name.eq_ignore_ascii_case(file_name))
-        {
-            return true;
+        if is_lockfile_name(file_name) {
+            return Some(SkipReason::Lockfile);
+        }
+
+        if is_minified {
+            return Some(SkipReason::Minified);
         }
 
         let lower_name = file_name.to_ascii_lowercase();
@@ -71,13 +75,19 @@ impl<'a> FileFilter<'a> {
             .iter()
             .any(|suffix| lower_name.ends_with(suffix))
         {
-            return true;
+            return Some(SkipReason::Generated);
         }
 
-        self.options
+        if self
+            .options
             .custom_excludes
             .iter()
             .any(|pattern| glob_matches(pattern, repo_rel_path) || glob_matches(pattern, file_name))
+        {
+            return Some(SkipReason::Excluded);
+        }
+
+        None
     }
 
     pub fn should_omit_deleted(&self, repo_rel_path: &str) -> bool {
@@ -87,7 +97,7 @@ impl<'a> FileFilter<'a> {
         !self.is_explicitly_requested(repo_rel_path)
     }
 
-    fn is_explicitly_requested(&self, repo_rel_path: &str) -> bool {
+    pub fn is_explicitly_requested(&self, repo_rel_path: &str) -> bool {
         let normalized_target = repo_rel_path.replace('\\', "/");
         self.options.explicit_paths.iter().any(|p| {
             let norm = p
@@ -97,6 +107,17 @@ impl<'a> FileFilter<'a> {
             norm == normalized_target
         })
     }
+}
+
+pub fn is_lockfile_name(file_name: &str) -> bool {
+    if LOCKFILE_EXACT_NAMES
+        .iter()
+        .any(|name| name.eq_ignore_ascii_case(file_name))
+    {
+        return true;
+    }
+    let lower = file_name.to_ascii_lowercase();
+    LOCKFILE_SUFFIXES.iter().any(|s| lower.ends_with(s))
 }
 
 fn glob_matches(pattern: &str, text: &str) -> bool {

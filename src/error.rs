@@ -16,7 +16,14 @@ impl fmt::Display for AppError {
     }
 }
 
-impl std::error::Error for AppError {}
+impl std::error::Error for AppError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            AppError::Io(err) => Some(err),
+            AppError::GitExecution(_) => None,
+        }
+    }
+}
 
 impl From<io::Error> for AppError {
     fn from(err: io::Error) -> Self {
