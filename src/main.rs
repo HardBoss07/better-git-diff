@@ -1,11 +1,14 @@
 mod cli;
+mod diff_algo;
 mod error;
 mod filter;
 mod formatter;
 mod git;
 mod model;
+mod optimize;
 mod output;
 mod parser;
+mod rename;
 
 use clap::Parser;
 use cli::RawCli;
@@ -13,6 +16,7 @@ use error::AppError;
 use filter::FileFilter;
 use formatter::{render_document, RenderConfig};
 use git::{fetch_diff, GitOutput};
+use optimize::optimize_document;
 use output::{is_markdown_target, resolve_use_color, write_result};
 use parser::parse_diff;
 use std::process::ExitCode;
@@ -38,7 +42,9 @@ fn run() -> Result<(), AppError> {
             untracked_paths,
         } => {
             let filter = FileFilter::new(&config.filter);
-            let doc = parse_diff(&patch, &untracked_paths, &filter)?;
+            let mut doc = parse_diff(&patch, &untracked_paths, &filter)?;
+            optimize_document(&mut doc, &filter, &config.format);
+
             if doc.is_empty() {
                 String::new()
             } else {
